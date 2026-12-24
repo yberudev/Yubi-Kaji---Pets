@@ -1,0 +1,7 @@
+{
+    "uuid": "yubi-pet@yberudev",
+    "name": "Yubi & Kaji",
+    "description": "Two pixel-art rabbits that live on your desktop: they climb your windows, react to your programs and your terminal, power up, fly, fall in love and have anime fights.",
+    "url": "https://github.com/yberudev/Yubi-Kaji---Pets",
+    "cinnamon-version": ["5.6"]
+}

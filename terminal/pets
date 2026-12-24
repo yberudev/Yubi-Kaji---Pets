@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# pets – turns Yubi and Kaji (the yubi-pet extension for Cinnamon) on and off. On its own, it switches.
+# While off they use nothing, and they stay off after a restart. To hide them just for a while there is Super+Y.
+x="'yubi-pet@yberudev'"
+case "${1:-}" in on|off|'') ;; *) echo 'Usage: pets [on|off]' >&2; exit 2 ;; esac
+
+settle() {                    # waits until Cinnamon has really turned them on or off
+  local i r
+  for i in {1..50}; do
+    r="$(gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon --method org.Cinnamon.GetRunningXletUUIDs extension 2>/dev/null)" || return 0      # no Cinnamon running: it takes effect in the next session
+    [[ "$r" == *"$x"* ]] && r=on || r=off
+    [ $r = $want ] && return 0
+    sleep .1
+  done
+  return 1
+}
+
+# one at a time: if the list changes while the extension is starting, Cinnamon loads it twice
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/pets.lock"; flock 9
+l="$(gsettings get org.cinnamon enabled-extensions)" || exit 1
+l="${l#@as }"                 # an empty list comes as "@as []"
+[[ "$l" == *"$x"* ]] && now=on || now=off
+want="${1:-$([ $now = on ] && echo off || echo on)}"
+if [ $want != $now ]; then
+  if [ $want = off ]; then l="${l/"$x, "/}"; l="${l/", $x"/}"; l="${l/"$x"/}"
+  elif [ "$l" = '[]' ]; then l="[$x]"
+  else l="${l%]}, $x]"; fi
+  gsettings set org.cinnamon enabled-extensions "$l" || exit 1
+  settle || { echo "Cinnamon could not turn the pets $want. The reason should be at the end of ~/.xsession-errors." >&2; exit 1; }
+fi
+if [ $want = on ]; then echo 'Pets on.'; else echo 'Pets off. To turn them on again: pets'; fi

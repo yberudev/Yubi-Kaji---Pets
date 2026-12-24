@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# yubi / kaji – talk to the rabbits on your desktop (the yubi-pet extension for Cinnamon).
+# One program with two names: `yubi …` talks to her, `kaji …` talks to him.
+# It only sends a local D-Bus signal. The `pets` command turns them on and off.
+me="$(basename "$0")"; [ "$me" = kaji ] || me=yubi
+tell() {
+  [[ "$(gsettings get org.cinnamon enabled-extensions 2>/dev/null)" == *yubi-pet@yberudev* ]] || { echo 'The pets are off. To turn them on: pets' >&2; exit 1; }
+  dbus-send --session --type=signal /io/github/yberudev/Yubi io.github.yberudev.Yubi.Do string:"$1" string:"${2:-}" string:"$me"
+}
+c="${1:-help}"; shift
+case "$c" in
+  hello|carrot|pet|jump|window|dance|sleep|look|hide|show) tell "$c" ;;
+  walk|run|wave|twirl|wash|scratch|stretch|dig|flower|work|train|sit|down) tell "$c" ;;
+  fly|land|blast|clones) tell "$c" ;;
+  orb) tell blast ;;
+  kiss|hug|fight|nap|tag|duet) tell "$c" ;;
+  power|normal)
+    [[ "$c" == normal || "${1:-}" =~ ^([1-7]|max|)$ ]] || { echo "Usage: $me power [1-7|max]" >&2; exit 2; }
+    tell "$c" "${1:-}" ;;
+  sound)        # the sounds of the fights: the choice is an empty file, which the extension looks for when a fight starts
+    f="$HOME/.config/yubi/fights-muted"; mkdir -p "${f%/*}"
+    case "${1:-}" in
+      on) rm -f "$f" ;;
+      off) : > "$f" ;;
+      '') if [ -e "$f" ]; then rm -f "$f"; else : > "$f"; fi ;;
+      *) echo "Usage: $me sound [on|off]" >&2; exit 2 ;;
+    esac
+    if [ -e "$f" ]; then echo 'Fight sounds off.'; tell sound off; else echo 'Fight sounds on (only in the fights you ask for).'; tell sound on; fi ;;
+  say) [ $# -gt 0 ] || { echo "Usage: $me say \"text\"" >&2; exit 2; }; tell say "$*" ;;
+  help|-h|--help) cat <<'END'
+  (\(\     yubi … talks to Yubi; kaji … talks to Kaji
+  ( -.-)
+  o_(")(")  yubi hello | carrot | pet | jump | window
+            yubi dance | sleep | look | hide | show
+            yubi walk | run | wave | twirl | wash | scratch
+            yubi stretch | dig | flower | work | train
+            yubi sit | down     on top of a window
+            yubi say "text"
+            yubi power          one level up (1 to 7)
+            yubi power 5|max    straight to that form
+            yubi fly | land | blast
+            yubi normal         back to the normal form
+            kaji power [1-4|max] | orb | clones
+  Together: yubi kiss | hug | fight | nap | tag | duet
+            yubi sound          turns the fight sounds on or off
+            pets                turns both rabbits off, or on again
+END
+  ;;
+  *) echo "$me: I don't know \"$c\" (try: $me help)" >&2; exit 2 ;;
+esac
