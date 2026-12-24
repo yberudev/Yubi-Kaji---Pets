@@ -4,7 +4,8 @@
 # Usage: python3 tools/fx.py yubi-pet@yberudev/fx.json [preview.png]
 # Letters: A/B = outer/inner aura, Q = outline of the form, W white, S/s/d = light dust/dark dust/outline,
 #          1-4 = blues of the orb, y/k = yellow/black, o/c/g = carrot
-import json, math, random, sys
+import math, random, sys
+from drawings import save
 random.seed(11)
 TAU = 2 * math.pi
 FX = {}
@@ -212,7 +213,7 @@ FX['log'] = [["..kkkkkkkk.....", ".kSSSSSSSSk....", "kSSssssssSSk...", "kSssSSSS
               "kssssdssddkGgk.", "ksdsssdsdddkk..", "kssdsssddddk...", "ksssdssdsddk...", "kdsssdssdddk...", "ksdsssdsdddk...", "kssdsssddddk...", "ksssdssdsddk...", ".kssssssddk....", "..kkkkkkkk....."]]
 FX['zed'] = [["33333", "...3.", "..3..", ".3...", "33333"]]
 
-json.dump(FX, open(sys.argv[1], 'w'), separators=(',', ':'))
+save(sys.argv[1], FX)
 print(sum(len(f) for f in FX.values()), 'frames,', sum(len(''.join(r)) for f in FX.values() for r in f), 'pixels')
 if len(sys.argv) > 2:
     from PIL import Image

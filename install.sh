@@ -10,8 +10,8 @@
 set -euo pipefail
 
 REPO=yberudev/Yubi-Kaji---Pets UUID=yubi-pet@yberudev OLDEST=5.6
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}" BIN="$HOME/.local/bin" CONF="$HOME/.config/yubi" RC="$HOME/.bashrc"
-EXT="$DATA/cinnamon/extensions/$UUID" FONT="$DATA/fonts/yubi-kaji"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}" CONF="${XDG_CONFIG_HOME:-$HOME/.config}" CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
+EXT="$DATA/cinnamon/extensions/$UUID" BIN="$HOME/.local/bin" RC="$HOME/.bashrc"
 
 has() { command -v "$1" >/dev/null 2>&1; }
 die() { printf '%s\n' "$*" >&2; exit 1; }
@@ -39,10 +39,37 @@ clean_bashrc() {              # takes our lines, and only ours, out of ~/.bashrc
   printf '%s' "${rest%.}" > "$RC"
 }
 
+add_to_bashrc() {             # where the commands are, and what tells the rabbits how yours went
+  local file="${EXT/#"$HOME"/\$HOME}/terminal.bash"
+  if [ -s "$RC" ] && [ -n "$(tail -c 1 "$RC")" ]; then echo >> "$RC"; fi
+  cat >> "$RC" <<END
+# >>> yubi >>>
+case ":\$PATH:" in *":\$HOME/.local/bin:"*) ;; *) PATH="\$HOME/.local/bin:\$PATH" ;; esac
+if [ -f "$file" ]; then . "$file"; fi
+# <<< yubi <<<
+END
+}
+
+translate() {                 # puts the translations where Cinnamon looks for them
+  local po lang
+  has msgfmt || return 0
+  for po in "$EXT"/po/*.po; do
+    lang="$DATA/locale/$(basename "$po" .po)/LC_MESSAGES"
+    mkdir -p "$lang"; msgfmt "$po" -o "$lang/$UUID.mo" || true
+  done
+}
+
+clean_first_version() {       # it had a font and two files of its own, which are not used any more
+  rm -rf "$DATA/fonts/yubi-kaji"; rm -f "$HOME/.config/yubi/yubi.bash" "$HOME/.config/yubi/fights-muted"
+  rmdir "$HOME/.config/yubi" 2>/dev/null || true
+}
+
 remove() {
   if [ -x "$BIN/pets" ]; then "$BIN/pets" off >/dev/null 2>&1 || true; fi
-  rm -rf "$EXT" "$FONT" "$CONF"; rm -f "$BIN/yubi" "$BIN/kaji" "$BIN/pets"; clean_bashrc
-  if has fc-cache; then fc-cache "$DATA/fonts" 2>/dev/null || true; fi
+  rm -rf "$EXT" "$CONF/cinnamon/spices/$UUID" "$CACHE/$UUID"
+  rm -f "$BIN/yubi" "$BIN/kaji" "$BIN/pets" "$DATA"/locale/*/LC_MESSAGES/"$UUID.mo"
+  rmdir "$DATA"/locale/*/LC_MESSAGES "$DATA"/locale/* "$DATA/locale" 2>/dev/null || true      # only the ones that are empty now
+  clean_bashrc; clean_first_version
   echo 'Yubi and Kaji are gone. Bye bye!'
 }
 
@@ -72,16 +99,11 @@ Then log in to a Cinnamon session and run this again."
     src="$tmp"
   fi
 
-  mkdir -p "${EXT%/*}" "$FONT" "$BIN" "$CONF"
-  rm -rf "$EXT"; cp -r "$src/$UUID" "$EXT"
-  cp "$src"/fonts/BitcountSingle* "$FONT/"
-  if has fc-cache; then fc-cache "$DATA/fonts" 2>/dev/null || true; fi
+  mkdir -p "${EXT%/*}" "$BIN"
+  rm -rf "$EXT"; cp -r "$src/$UUID" "$EXT"; translate
   install -m 755 "$src/terminal/yubi" "$src/terminal/pets" "$BIN/"; ln -sf yubi "$BIN/kaji"
-  if [ "$bashrc" ]; then
-    install -m 644 "$src/terminal/yubi.bash" "$CONF/yubi.bash"; clean_bashrc
-    if [ -s "$RC" ] && [ -n "$(tail -c 1 "$RC")" ]; then echo >> "$RC"; fi
-    printf '%s\n' '# >>> yubi >>>' '[ -f ~/.config/yubi/yubi.bash ] && . ~/.config/yubi/yubi.bash' '# <<< yubi <<<' >> "$RC"
-  fi
+  if [ "$bashrc" ]; then clean_bashrc; add_to_bashrc; fi
+  clean_first_version
 
   has dbus-send || echo 'Note: the yubi and kaji commands need dbus-send (package dbus, dbus-bin or dbus-tools).'
   python3 -c 'import ctypes; ctypes.CDLL("libpulse-simple.so.0")' 2>/dev/null || echo 'Note: the fights will be silent, because python3 or libpulse is missing.'
@@ -95,9 +117,10 @@ Then log in to a Cinnamon session and run this again."
 
   (\(\      Yubi and Kaji are on your desktop!
   ( -.-)
-  o_(")(")  yubi help    everything you can ask them (in a new terminal)
-            pets         turns them off, or on again
-            Super+Y      hides them for a while
+  o_(")(")  yubi help       everything you can ask them (in a new terminal)
+            pets settings   who lives here, size, sounds and shortcut
+            pets            turns them off, or on again
+            Super+Y         hides them for a while
   Click one to pet it, drag it to throw it, right-click to feed it.
 END
 }

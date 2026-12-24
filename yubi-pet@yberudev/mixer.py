@@ -1,101 +1,191 @@
 #!/usr/bin/env python3
-# The sounds of the fights. Cinnamon only sends names through standard input, and here everything is mixed into a single
-# audio stream: one stream per sound used more CPU than the whole fight.
-#   punch2 -0.4 0.8 1.05 0    plays sounds/punch2.wav: side (-1 to 1), volume, tone and delay in ms
-#   +beam 0 0.6               repeats beam.wav until "-beam" arrives
-#   !                         silences everything
-# It ends when the input closes and the sounds are over.
-import ctypes as C, os, signal, wave
-R, N = 24000, 480                       # samples per second and per block (20 ms)
-VOLUME, VOICES = 1.0, 14
-try:
-    import warnings; warnings.simplefilter('ignore')
-    from audioop import add, tostereo, ratecv
-except ImportError:                     # Python 3.13 no longer ships it: the same, but slower
-    from array import array
-    def add(a, b, _): return array('h', [max(-32768, min(32767, x + y)) for x, y in zip(array('h', a), array('h', b))]).tobytes()
-    def tostereo(s, _, l, r):
-        h, o = array('h', s), array('h', bytes(2 * len(s)))
-        o[::2] = array('h', [int(v * l) for v in h]); o[1::2] = array('h', [int(v * r) for v in h]); return o.tobytes()
-    def ratecv(s, _w, _c, a, b, _s):
-        h = array('h', s); return array('h', [h[int(i * a / b)] for i in range(int(len(h) * b / a))]).tobytes(), None
+"""Plays the sounds of a fight.
+
+Cinnamon only sends names through standard input, and here everything is mixed into a single audio stream:
+one stream per sound used more CPU than the whole fight.
+
+  punch2 -0.4 0.8 1.05 0    plays punch2.wav: side (-1 to 1), volume, tone and delay in ms
+  +beam 0 0.6               repeats beam.wav until "-beam" arrives
+  !                         silences everything
+
+It ends when the input closes and the sounds are over.
+
+Usage: python3 mixer.py FOLDER          (the one that make_sounds.py filled)
+"""
+
+import ctypes
+import os
+import signal
+import sys
+import wave
+from array import array
+from sys import byteorder
+
+RATE = 24000  # samples per second
+FRAMES = 480  # samples per block (20 ms)
+VOICES = 14  # sounds at the same time, at most
+PATIENCE = 1500  # blocks without orders (30 s): somebody forgot about it
+
+# Python is slow at mixing sample by sample. So a block is ONE big integer, with 32 bits for each sample: a single
+# multiplication changes the volume of all of them, and a single addition mixes two sounds. For that, samples cannot
+# be negative: they go from 0 to 65535, and silence is in the middle.
+MIDDLE = 32768
+LOUD = 256  # volume 1
+WIDTH = 4  # bytes per sample
+QUIET = array('I', [MIDDLE] * FRAMES).tobytes()
+
+
+class Voice:
+    """One sound being played."""
+
+    def __init__(self, samples, side, volume, delay, loop):
+        self.samples = samples
+        self.left = int(LOUD * volume * min(1, 1 - side))
+        self.right = int(LOUD * volume * min(1, 1 + side))
+        self.position = -int(delay * RATE / 1000)  # negative: still waiting for its turn
+        self.loop = loop  # the name to stop it with
+        self.muted = False
+        self.over = False
+
+    def next(self):
+        """Its next block."""
+        start = self.position
+        end = self.position = start + FRAMES
+        block = QUIET[: WIDTH * max(0, -start)] + self.samples[WIDTH * max(0, start) : WIDTH * max(0, end)]
+        while self.loop and len(block) < len(QUIET):  # from the beginning again
+            self.position = FRAMES - len(block) // WIDTH
+            block += self.samples[: WIDTH * self.position]
+        self.over = self.muted or len(block) < len(QUIET)
+        if self.muted:  # fades out in one block, without a click
+            fade = [int((v - MIDDLE) * (1 - i / FRAMES)) + MIDDLE for i, v in enumerate(array('I', block))]
+            block = array('I', fade).tobytes()
+        return block + QUIET[len(block) :]
 
 
 class Mixer:
-    def __init__(self, folder, volume=1.0):
-        self.volume, self.voices, self.sounds = volume, [], {}
-        for f in os.listdir(folder):
-            if f.endswith('.wav'):
-                with wave.open(f'{folder}/{f}') as w:
-                    if (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, R): self.sounds[f[:-4]] = w.readframes(w.getnframes())
+    def __init__(self, folder):
+        self.voices = []
+        self.sounds = {}  # name: samples
+        self.tuned = {}  # (name, tone): the same, ready to play
+        for file in os.listdir(folder):
+            name, extension = os.path.splitext(file)
+            if extension == '.wav':
+                with wave.open(os.path.join(folder, file)) as sound:
+                    if (sound.getnchannels(), sound.getsampwidth(), sound.getframerate()) == (1, 2, RATE):
+                        self.sounds[name] = array('h', sound.readframes(sound.getnframes()))
+
+    def tune(self, name, tone):
+        """A sound with another tone: 2 is an octave up, and half as long."""
+        tone = round(tone * 25) / 25  # close enough, and this way most of them can be used again
+        if (name, tone) not in self.tuned:
+            samples = self.sounds[name]
+            if tone != 1:  # between two samples, takes the point of the line that joins them
+                places = [i * tone for i in range(int((len(samples) - 1) / tone))]
+                samples = [samples[i := int(p)] + (samples[i + 1] - samples[i]) * (p - i) for p in places]
+            self.tuned[name, tone] = array('I', [int(v) + MIDDLE for v in samples]).tobytes()
+        return self.tuned[name, tone]
 
     def order(self, line):
-        name, *p = line.split()
-        side, vol, tone, delay = [float(v) for v in p] + [0, 1, 1, 0][len(p):]
-        loops, base = name[0] == '+', name.lstrip('+-')
-        if name[0] in '-!':              # "-" alone: everything that loops
-            for v in self.voices: v['mute'] |= name == '!' or bool(v['loop']) and base in ('', v['loop'])
-            return
-        if base not in self.sounds: return
-        sound = self.sounds[base] if abs(tone - 1) < .01 else ratecv(self.sounds[base], 2, 1, int(R * tone), R, None)[0]
-        vol *= self.volume
-        if len(self.voices) >= VOICES: next((v for v in self.voices if not v['loop'] and not v['mute']), {})['mute'] = True
-        self.voices.append({'sound': sound, 'i': -int(delay * R / 1000) * 2, 'l': vol * min(1, 1 - side), 'r': vol * min(1, 1 + side), 'loop': base if loops else None, 'mute': False})
+        name, *numbers = line.split()
+        base = name.lstrip('+-')
+        if name == '!':
+            self.mute(self.voices)
+        elif name[0] == '-':  # on its own: everything that loops
+            self.mute(voice for voice in self.voices if voice.loop and base in ('', voice.loop))
+        elif base in self.sounds:
+            side, volume, tone, delay = [float(v) for v in numbers] + [0, 1, 1, 0][len(numbers) :]
+            if len(self.voices) >= VOICES:
+                self.mute([voice for voice in self.voices if not voice.loop and not voice.muted][:1])
+            loop = base if name[0] == '+' else None
+            self.voices.append(Voice(self.tune(base, tone), side, volume, delay, loop))
+
+    @staticmethod
+    def mute(voices):
+        for voice in voices:
+            voice.muted = True
 
     def block(self):
-        mix, keep, f = bytes(N * 4), [], N * 2
-        for v in self.voices:
-            i, sound = v['i'], v['sound']; v['i'] += f
-            if i + f <= 0:               # still waiting for its turn
-                if not v['mute']: keep.append(v)
-                continue
-            if v['loop']:
-                i %= len(sound); p = sound[i:i + f]
-                while len(p) < f: p += sound[:f - len(p)]
-            else: p = (bytes(-i) + sound[:i + f] if i < 0 else sound[i:i + f]).ljust(f, b'\0')
-            if v['mute']:                # fades out in 20 ms, without a click
-                q = f // 8; p = b''.join(tostereo(p[k * q:k * q + q], 2, v['l'] * (1 - (k + 1) / 8), v['r'] * (1 - (k + 1) / 8)) for k in range(8))
-            else:
-                p = tostereo(p, 2, v['l'], v['r'])
-                if v['loop'] or v['i'] < len(sound): keep.append(v)
-            mix = add(mix, p, 2)
-        self.voices = keep
-        return mix
+        """The next block of the mix: 16 bits per sample, left and right in turns."""
+        out = array('h', bytes(2 * 2 * FRAMES))
+        if not self.voices:
+            return out.tobytes()
+        blocks = [(int.from_bytes(voice.next(), byteorder), voice.left, voice.right) for voice in self.voices]
+        self.voices = [voice for voice in self.voices if not voice.over]
+        for side in (0, 1):
+            mix = sum(block * volumes[side] for block, *volumes in blocks)
+            silence = sum(MIDDLE * volumes[side] for _, *volumes in blocks)
+            samples = [(v - silence) // LOUD for v in array('I', mix.to_bytes(len(QUIET), byteorder))]
+            if max(samples) > 32767 or min(samples) < -32768:
+                samples = [max(-32768, min(32767, v)) for v in samples]
+            out[side::2] = array('h', samples)
+        return out.tobytes()
 
 
-class Output:                           # the audio stream, through libpulse (PipeWire serves it too)
+class Output:
+    """The audio stream, through libpulse (PipeWire serves it too)."""
+
+    class Format(ctypes.Structure):
+        _fields_ = [('format', ctypes.c_int), ('rate', ctypes.c_uint32), ('channels', ctypes.c_uint8)]
+
+    class Buffer(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in ('maximum', 'target', 'prebuffer', 'minimum', 'fragment')]
+
     def __init__(self):
-        class Format(C.Structure): _fields_ = [('f', C.c_int), ('r', C.c_uint32), ('c', C.c_uint8)]
-        class Buffer(C.Structure): _fields_ = [(n, C.c_uint32) for n in ('maximum', 'target', 'prebuffer', 'minimum', 'fragment')]
-        p = self.p = C.CDLL('libpulse-simple.so.0'); error = C.c_int(); block, auto = N * 4, 2 ** 32 - 1
-        p.pa_simple_new.restype = C.c_void_p
-        p.pa_simple_write.argtypes = [C.c_void_p, C.c_char_p, C.c_size_t, C.c_void_p]
-        p.pa_simple_drain.argtypes = [C.c_void_p, C.c_void_p]
-        self.s = p.pa_simple_new(None, b'Yubi & Kaji', 1, None, b'Fight', C.byref(Format(3, R, 2)), None, C.byref(Buffer(auto, 2 * block, block, block, auto)), C.byref(error))
-        if not self.s: raise OSError(error.value)
-    def play(self, b):
-        if self.p.pa_simple_write(self.s, b, len(b), None) < 0: raise OSError
-    def end(self): self.p.pa_simple_drain(self.s, None)
+        block, automatic, little_endian_16_bits, playback = 4 * FRAMES, 2**32 - 1, 3, 1
+        self.pulse = ctypes.CDLL('libpulse-simple.so.0')
+        self.pulse.pa_simple_new.restype = ctypes.c_void_p
+        self.pulse.pa_simple_write.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_void_p]
+        self.pulse.pa_simple_drain.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.stream = self.pulse.pa_simple_new(
+            None,
+            b'Yubi & Kaji',
+            playback,
+            None,
+            b'Fight',
+            ctypes.byref(self.Format(little_endian_16_bits, RATE, 2)),
+            None,
+            ctypes.byref(self.Buffer(automatic, 2 * block, block, block, automatic)),
+            None,
+        )
+        if not self.stream:
+            raise OSError('no sound server')
+
+    def play(self, block):  # waits until there is room for it
+        if self.pulse.pa_simple_write(self.stream, block, len(block), None) < 0:
+            raise OSError('the sound server is gone')
+
+    def finish(self):
+        self.pulse.pa_simple_drain(self.stream, None)
 
 
-def main():
-    signal.alarm(5)                     # if the sound server hangs, this ends by itself after 5 s
-    mixer, output = Mixer(os.path.dirname(os.path.abspath(__file__)) + '/sounds', VOLUME), Output()
-    os.set_blocking(0, False); rest, is_open, idle = b'', True, 0
-    while (is_open or mixer.voices) and idle < 1500:         # 30 s without orders: somebody forgot about it
-        try: d = os.read(0, 4096) if is_open else None
-        except BlockingIOError: d = None
-        idle = 0 if d else idle + 1
-        if d == b'': is_open = False; mixer.order('-')       # with nobody left to stop them, nothing loops
-        elif d:
-            *lines, rest = (rest + d).split(b'\n')
-            for l in lines:
-                try: mixer.order(l.decode())
-                except Exception: pass                      # a broken order does not end the sounds
-        output.play(mixer.block()); signal.alarm(5)
-    output.end()
+def main(folder):
+    signal.alarm(5)  # if the sound server hangs, this ends by itself after 5 s
+    mixer, output = Mixer(folder), Output()
+    os.set_blocking(0, False)
+    rest, is_open, quiet = b'', True, 0
+    while (is_open or mixer.voices) and quiet < PATIENCE:
+        try:
+            data = os.read(0, 4096) if is_open else None
+        except BlockingIOError:
+            data = None
+        quiet = 0 if data else quiet + 1
+        if data == b'':
+            is_open = False
+            mixer.order('-')  # with nobody left to stop them, nothing loops
+        elif data:
+            *lines, rest = (rest + data).split(b'\n')
+            for line in lines:
+                try:
+                    mixer.order(line.decode())
+                except (ValueError, IndexError):
+                    pass  # a broken order does not end the sounds
+        output.play(mixer.block())
+        signal.alarm(5)
+    output.finish()
 
 
 if __name__ == '__main__':
-    try: main()
-    except (OSError, KeyboardInterrupt): pass            # no audio: the fight goes on in silence
+    try:
+        main(sys.argv[1])
+    except (OSError, IndexError, KeyboardInterrupt):
+        pass  # no audio: the fight goes on in silence

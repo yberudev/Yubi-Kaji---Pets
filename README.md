@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/trailer.gif" width="800" alt="Yubi and Kaji on a Linux desktop: they hop onto a window, kiss, power up and fight">
+<img src="docs/trailer.gif" width="800" alt="Yubi and Kaji on a Linux desktop: they hop onto a window, kiss, power up after a commit and fight">
 
 # Yubi & Kaji
 
@@ -12,7 +12,7 @@ fall in love, and settle everything with an anime fight.
 [![Cinnamon](https://img.shields.io/badge/Cinnamon-5.6_or_newer-f28c28)](#install)
 [![Stars](https://img.shields.io/github/stars/yberudev/Yubi-Kaji---Pets?color=4fb4f5)](https://github.com/yberudev/Yubi-Kaji---Pets/stargazers)
 
-[Install](#install) · [What they do](#what-they-do) · [Commands](#commands) · [Questions](#questions) · [Support](#support)
+[Install](#install) · [What they do](#what-they-do) · [Settings](#settings) · [Commands](#commands) · [Questions](#questions) · [Support](#support)
 
 </div>
 
@@ -26,7 +26,7 @@ On any distro with **Cinnamon 5.6 or newer**, open a terminal and run:
 curl -fsSL https://raw.githubusercontent.com/yberudev/Yubi-Kaji---Pets/main/install.sh | bash
 ```
 
-That is all: a few seconds later they drop onto your desktop. It installs only for your user, inside your home folder, and never asks for your password. Run the same line again to update.
+That is all: a few seconds later they drop onto your desktop. It installs only for your user, inside your home folder, and never asks for your password. Run the same line again to update: your settings stay as they are.
 
 <details>
 <summary>Prefer to look before you run it?</summary>
@@ -40,9 +40,11 @@ cd Yubi-Kaji---Pets
 What it does, in full:
 
 - copies the extension to `~/.local/share/cinnamon/extensions/` and turns it on;
+- puts its translations in `~/.local/share/locale/`;
 - puts three commands, `yubi`, `kaji` and `pets`, in `~/.local/bin/`;
-- copies their font to `~/.local/share/fonts/yubi-kaji/`;
-- adds three lines to `~/.bashrc`, so that they notice how your commands went. To skip this part, use `./install.sh --no-bashrc`.
+- adds a few lines to `~/.bashrc`, so that they notice how your commands went. To skip this part, use `./install.sh --no-bashrc`.
+
+The first time they start, they also make their own sounds, in a second or two, and keep them in `~/.cache/`.
 
 </details>
 
@@ -71,6 +73,8 @@ They were installed and tried on Linux Mint 22.3, LMDE 7, Debian 12 and 13, Ubun
 curl -fsSL https://raw.githubusercontent.com/yberudev/Yubi-Kaji---Pets/main/install.sh | bash -s -- --remove
 ```
 
+It takes out everything it brought, their settings included.
+
 ## What they do
 
 ### They live on your windows
@@ -87,13 +91,13 @@ A commit makes Yubi power up. A failed command makes her sad, and Kaji comes to 
 
 ### They are in love
 
-<img src="docs/love.gif" width="800" alt="They run to each other, Kaji says I missed you! and they kiss">
+<img src="docs/love.gif" width="800" alt="They run to each other, Kaji gives her a flower, and they kiss">
 
 ### They power up
 
 Seven forms for Yubi and four for Kaji. Transformed, they fly, do tricks and throw giant carrots and spiral orbs. All of it uses up energy: when the bar is empty, they go back to normal. Carrots and sleep fill it again.
 
-<img src="docs/power.gif" width="800" alt="yubi power max: Yubi reaches her seventh form, flies and fires a carrot blast">
+<img src="docs/power.gif" width="800" alt="yubi power max: Yubi reaches her seventh form, flies and fires a carrot blast. Then Kaji reaches his last one and joins her">
 
 <div align="center"><img src="docs/forms.gif" alt="All the forms of Yubi and Kaji"></div>
 
@@ -101,7 +105,7 @@ Seven forms for Yubi and four for Kaji. Transformed, they fly, do tricks and thr
 
 Ask for it with `yubi fight`, or wait: now and then they spar on their own, in silence. Every fight is different: beam struggles, ninja clones, shuriken rain, pinball, clashes at the speed of light and a finishing move, with energy bars, anime banners and retro sounds.
 
-<img src="docs/fight.gif" width="800" alt="An anime fight: name banners, transformations, a beam struggle and ninja clones">
+<img src="docs/fight.gif" width="800" alt="yubi fight: name banners, transformations, ninja clones, a beam struggle and a giant carrot to finish">
 
 ### You can play with them
 
@@ -114,6 +118,14 @@ Click one to pet it, drag it to pick it up and throw it, right-click to feed it 
 <div align="center"><img src="docs/gestures.gif" alt="Walking, running, waving, dancing, washing, scratching, eating a carrot, training, smelling a flower, digging, working and stretching"></div>
 
 They also dance when music is playing, chase each other, nap together, celebrate when you plug in the charger and warn you when the battery is low. If you are away for a while, they fall asleep.
+
+## Settings
+
+<img src="docs/settings.gif" width="800" alt="The settings window: a switch for each rabbit, their size, their sounds and their shortcut. In the Play tab, a click on Kiss makes them kiss">
+
+Run `pets settings`, or open **System Settings → Extensions** and click the gear next to Yubi & Kaji. Choose who lives on your desktop, how big they are, what you hear and which keys hide them. Not a terminal person? The **Play** tab has buttons to ask them for a fight, a kiss, a dance and more.
+
+They speak **English** and **Portuguese**, following the language of your desktop. [Teach them yours](#another-language).
 
 ## Commands
 
@@ -128,14 +140,14 @@ They also dance when music is playing, chase each other, nap together, celebrate
 | `yubi fly` | also `land` and `blast`. Kaji has `orb` and `clones` |
 | `yubi kiss` | together: also `hug`, `fight`, `nap`, `tag`, `duet` |
 | `yubi sound` | turns the sounds of the fights on or off |
-| `pets` | turns both rabbits off, or on again |
+| `pets` | turns both rabbits off, or on again. `pets settings` opens their settings |
 
-**Super+Y** hides them for a while, or calls them back.
+**Super+Y** hides them for a while, or calls them back. You can choose other keys in the settings.
 
 ## Good pets
 
 - **Light.** Both rabbits and all their effects share one clock that runs only while something moves. If your computer is busy, they simplify the effects. On battery they calm down, and while you are away they sleep and use nothing.
-- **Quiet.** On their own, they never make a sound. You only hear them when you ask for a fight, or when something you did makes them transform: a command, a commit, the charger.
+- **Quiet.** On their own, they never make a sound. You only hear them when you ask for a fight, or when something you did makes them transform: a command, a commit, the charger. The settings have a switch for each of the two.
 - **Discreet.** They vanish while a window is full screen, so they never get in the way of a video, a game or a presentation.
 - **Private.** Nothing ever leaves your computer. They know *that* a key was pressed in the terminal, never *which* one, and your commands only tell them whether they worked, how long they took, and whether it was a commit or a push.
 
@@ -155,13 +167,19 @@ Plain JavaScript that runs inside Cinnamon, with no dependencies and nothing to 
 
 | File | What is in it |
 |---|---|
+| `extension.js` | turns them on and off, and follows the settings and the shortcut |
 | `engine.js` | the clock, the recycled effects and the scripts |
-| `rabbit.js` | one rabbit: physics, moods, powers and reactions. The settings are at the top |
+| `rabbit.js` | one rabbit: physics, moods, powers and reactions |
 | `scenes.js` | what they do together |
 | `fight.js` | the fights: a deck of moves and a finishing move |
-| `sound.js`, `mixer.py` | the sounds of the fights |
+| `letters.js` | the pixel lettering of the bubbles and the banners |
+| `sound.js`, `make_sounds.py`, `mixer.py` | the sounds: every one is synthesized from scratch on your computer, the first time |
+| `yubi.json`, `kaji.json`, `fx.json` | the drawings and the effects |
+| `settings-schema.json` | the settings window |
+| `terminal.bash` | what your terminal tells them, and the commands for bash |
+| `po/` | the translations |
 
-`terminal/` has the commands, and `tools/` draws every sprite and effect and synthesizes every sound from scratch, in Python.
+`terminal/` has the commands for the other shells, and `tools/` draws every sprite and effect from scratch, in Python.
 
 Every pixel is text. To change a rabbit, edit `tools/sprites.py` and run this (the preview needs Pillow):
 
@@ -169,7 +187,13 @@ Every pixel is text. To change a rabbit, edit `tools/sprites.py` and run this (t
 python3 tools/sprites.py yubi yubi-pet@yberudev/yubi.json preview.png
 ```
 
-Ideas, translations, new moves and bug fixes are welcome.
+### Another language
+
+1. Copy `yubi-pet@yberudev/po/yubi-pet@yberudev.pot` to a new file next to it, named after your language: `es.po`, `fr.po`, `ja.po`...
+2. Translate it with [Poedit](https://poedit.net) or with any text editor.
+3. Run `./install.sh`, and they speak it, as long as your desktop does too.
+
+Then open a pull request, so that everybody gets it. Ideas, new moves and bug fixes are just as welcome.
 
 ## Support
 
@@ -177,4 +201,4 @@ If they made you smile, **give them a star** ⭐ and show them to a friend: it i
 
 ## License
 
-[GPL-3.0-or-later](LICENSE) © 2026 [yberudev](https://github.com/yberudev). The font is [Bitcount Single](fonts/BitcountSingle-OFL.txt), under the SIL Open Font License. The characters, drawings and sounds are original, made with love for classic anime.
+[GPL-3.0-or-later](LICENSE) © 2026 [yberudev](https://github.com/yberudev). The characters, drawings, lettering and sounds are original, made with love for classic anime.

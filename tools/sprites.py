@@ -1,7 +1,8 @@
 # The drawings of Yubi and Kaji (original pixel-art rabbits). Every frame is put together from parts
 # (ears + body + paws) and written to a .json file that the extension reads.
 # Usage: python3 tools/sprites.py yubi|kaji yubi-pet@yberudev/yubi.json [preview.png]
-import json, math, sys
+import math, sys
+from drawings import save
 WHO = sys.argv.pop(1)
 assert WHO in ('yubi', 'kaji')
 W, H = 20, 22
@@ -404,9 +405,9 @@ for n, rows in [i for F in SETS.values() for i in F.items()]:
     assert all(c == '.' or c in PAL for r in rows for c in r), n
 KEYS = ('name', 'set', 'h', 'j', 'q', 'e', 'auraOut', 'auraIn', 'sparks')
 SETS = {n: f for n, f in SETS.items() if n == 'base' or any(x[1] == n for x in FORMS)}
-json.dump({'w': W, 'h': H, 'palette': PAL, 'sets': SETS,
-           'forms': [{**dict(zip(KEYS, f)), 'aura': AURAS[i], 'body': f[10] if len(f) > 10 else {}} for i, f in enumerate(FORMS)],
-           'aura': {'w': AW, 'h': AH, 'sets': {k: [aura(f, k) for f in range(AF)] for k in sorted(set(AURAS))}}}, open(sys.argv[1], 'w'), separators=(',', ':'))
+save(sys.argv[1], {'w': W, 'h': H, 'palette': PAL, 'sets': SETS,
+           'forms': [{**dict(zip(KEYS[1:], f[1:])), 'aura': AURAS[i], 'body': f[10] if len(f) > 10 else {}} for i, f in enumerate(FORMS)],
+           'aura': {'w': AW, 'h': AH, 'sets': {k: [aura(f, k) for f in range(AF)] for k in sorted(set(AURAS))}}})
 if len(sys.argv) > 2:
     from PIL import Image
     def sheet(cells, cols, z, cw, ch, path):

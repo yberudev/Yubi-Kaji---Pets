@@ -1,4 +1,3 @@
 # the installer downloads the repository as an archive: it does not need the pictures
 /docs export-ignore
 /.github export-ignore
-*.wav binary

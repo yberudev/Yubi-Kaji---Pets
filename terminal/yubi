@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # yubi / kaji – talk to the rabbits on your desktop (the yubi-pet extension for Cinnamon).
 # One program with two names: `yubi …` talks to her, `kaji …` talks to him.
-# It only sends a local D-Bus signal. The `pets` command turns them on and off.
+# It only sends a local D-Bus signal. In bash, terminal.bash (inside the extension) does the same without a new process.
+# The `pets` command turns them on and off.
 me="$(basename "$0")"; [ "$me" = kaji ] || me=yubi
 tell() {
   [[ "$(gsettings get org.cinnamon enabled-extensions 2>/dev/null)" == *yubi-pet@yberudev* ]] || { echo 'The pets are off. To turn them on: pets' >&2; exit 1; }
@@ -17,15 +18,9 @@ case "$c" in
   power|normal)
     [[ "$c" == normal || "${1:-}" =~ ^([1-7]|max|)$ ]] || { echo "Usage: $me power [1-7|max]" >&2; exit 2; }
     tell "$c" "${1:-}" ;;
-  sound)        # the sounds of the fights: the choice is an empty file, which the extension looks for when a fight starts
-    f="$HOME/.config/yubi/fights-muted"; mkdir -p "${f%/*}"
-    case "${1:-}" in
-      on) rm -f "$f" ;;
-      off) : > "$f" ;;
-      '') if [ -e "$f" ]; then rm -f "$f"; else : > "$f"; fi ;;
-      *) echo "Usage: $me sound [on|off]" >&2; exit 2 ;;
-    esac
-    if [ -e "$f" ]; then echo 'Fight sounds off.'; tell sound off; else echo 'Fight sounds on (only in the fights you ask for).'; tell sound on; fi ;;
+  sound)        # the sounds of the fights; they are also in the settings
+    [[ "${1:-}" =~ ^(on|off|)$ ]] || { echo "Usage: $me sound [on|off]" >&2; exit 2; }
+    tell sound "${1:-}" ;;
   say) [ $# -gt 0 ] || { echo "Usage: $me say \"text\"" >&2; exit 2; }; tell say "$*" ;;
   help|-h|--help) cat <<'END'
   (\(\     yubi … talks to Yubi; kaji … talks to Kaji
@@ -44,6 +39,7 @@ case "$c" in
   Together: yubi kiss | hug | fight | nap | tag | duet
             yubi sound          turns the fight sounds on or off
             pets                turns both rabbits off, or on again
+            pets settings       who lives here, size, sounds and shortcut
 END
   ;;
   *) echo "$me: I don't know \"$c\" (try: $me help)" >&2; exit 2 ;;
