@@ -151,17 +151,17 @@ They also dance when music is playing, chase each other, nap together, celebrate
 
 ## Inside
 
-Plain JavaScript that runs inside Cinnamon, with no dependencies and nothing to compile.
+Plain JavaScript that runs inside Cinnamon, with no dependencies and nothing to compile. The extension is in `yubi-pet@yberudev/`:
 
 | File | What is in it |
 |---|---|
-| `yubi-pet@yberudev/engine.js` | the clock, the recycled effects and the scripts |
-| `yubi-pet@yberudev/rabbit.js` | one rabbit: physics, moods, powers and reactions. The settings are at the top |
-| `yubi-pet@yberudev/scenes.js` | what they do together |
-| `yubi-pet@yberudev/fight.js` | the fights: a deck of moves and a finishing move |
-| `yubi-pet@yberudev/mixer.py` | mixes the sounds of the fights |
-| `tools/` | draws every sprite and effect and synthesizes every sound, from scratch, in Python |
-| `terminal/` | the commands |
+| `engine.js` | the clock, the recycled effects and the scripts |
+| `rabbit.js` | one rabbit: physics, moods, powers and reactions. The settings are at the top |
+| `scenes.js` | what they do together |
+| `fight.js` | the fights: a deck of moves and a finishing move |
+| `sound.js`, `mixer.py` | the sounds of the fights |
+
+`terminal/` has the commands, and `tools/` draws every sprite and effect and synthesizes every sound from scratch, in Python.
 
 Every pixel is text. To change a rabbit, edit `tools/sprites.py` and run this (the preview needs Pillow):
 
